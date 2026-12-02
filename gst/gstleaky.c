@@ -208,7 +208,7 @@ gst_leaky_class_init (GstLeakyClass * klass)
 
   g_object_class_install_property (gobject_class, PROP_POOL_SIZE,
       g_param_spec_uint ("pool-size", "Pool size",
-          "How many buffers the pool the pool method proposes holds",
+          "Number of buffers in the pool that method=pool proposes upstream",
           1, G_MAXUINT, DEFAULT_POOL_SIZE, G_PARAM_READWRITE |
           G_PARAM_STATIC_STRINGS));
 }
