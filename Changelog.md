@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - The style check uses GStreamer's own `gst-indent` 1.0.0 from PyPI instead of whatever GNU indent the system has, so macOS and Linux check with the same version. `just setup` installs it into `.venv`, `just indent` checks with it, the new `just fix-indent` rewrites files in place, and the pre-commit hook uses it. GitHub Actions runs `just indent` on every push.
+- `just docker-build`, `docker-test` and `docker-shell` run in a throwaway copy of the tree under `~/.cache`, so the container's `build/` no longer clashes with a native one, and remove the copy, containers and network on exit. They use one image, `gst-c-crash-test:local`, refuse to start below 15 GB free (`DOCKER_MIN_FREE_GB` changes it), and `docker-shell` lets gdb attach. GitHub Actions runs `just docker-test`.
 
 ### Fixed
 - `gstcrash.c` and `gstleaky.c` follow GStreamer's style.

@@ -41,7 +41,7 @@ G_DEBUG=fatal-criticals gst-launch-1.0 videotestsrc num-buffers=50 ! faulty num-
 ## valgrind (Linux)
 
 valgrind needs no rebuild and sees every access, in GStreamer's code too.
-Run it in `docker compose run --rm shell`:
+Run it in `just docker-shell`:
 
 ```sh
 valgrind gst-launch-1.0 -q videotestsrc num-buffers=20 \
