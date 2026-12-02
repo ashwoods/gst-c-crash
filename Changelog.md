@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A documentation site built with Material for MkDocs from `docs/`, with the examples in linked language tabs. A GitHub Actions workflow builds it on every push and publishes master to GitHub Pages; `just docs` serves it locally.
 - Every example snippet in the docs says where it lives and which tests cover it, with links to GitHub. Tests declare what they cover with `@pytest.mark.covers("run_pipeline:build")`, and `mkdocs build --strict` fails when an included section has no covering test.
 - `tests/test_doc_samples.py` runs every command shown in `docs/` and the README and checks it against the output the page shows. Outputs that cannot be checked, such as debugger sessions and macOS crash reports, are titled "Illustrative output", and a block that is neither tested nor marked fails the suite.
+- `AGENTS.md` gives coding agents the project's rules: bounded GStreamer output, crash tests in a subprocess, Docker through `just`, tested doc samples and the style conventions.
 
 ### Changed
 - The style check uses GStreamer's own `gst-indent` 1.0.0 from PyPI instead of whatever GNU indent the system has, so macOS and Linux check with the same version. `just setup` installs it into `.venv`, `just indent` checks with it, the new `just fix-indent` rewrites files in place, and the pre-commit hook uses it. GitHub Actions runs `just indent` on every push.
