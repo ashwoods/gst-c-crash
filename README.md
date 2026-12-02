@@ -40,7 +40,7 @@ Install GStreamer with its development files, meson and ninja:
 brew install gstreamer meson ninja
 # Debian/Ubuntu
 sudo apt install build-essential meson ninja-build libgstreamer1.0-dev \
-    gstreamer1.0-tools gstreamer1.0-plugins-base
+    libgstreamer-plugins-base1.0-dev gstreamer1.0-tools gstreamer1.0-plugins-base
 ```
 
 Build the plugin and point GStreamer at it:

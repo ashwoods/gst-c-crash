@@ -30,6 +30,7 @@ RUN set -ex \
         debhelper \
         gdb \
         git \
+        libgstreamer-plugins-base1.0-dev \
         libgstreamer1.0-dev \
         meson \
         ninja-build \

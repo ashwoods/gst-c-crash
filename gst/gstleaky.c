@@ -40,6 +40,7 @@
 
 #include <gst/gst.h>
 #include <gst/base/base.h>
+#include <gst/video/video.h>
 #include "gstleaky.h"
 
 #include <errno.h>
@@ -259,18 +260,27 @@ gst_leaky_propose_allocation (GstBaseTransform * base,
   GstBufferPool *pool;
   GstStructure *config;
   GstCaps *caps;
+  GstVideoInfo info;
 
   if (leaky->method != LEAKY_POOL)
     return GST_BASE_TRANSFORM_CLASS (parent_class)->propose_allocation (base,
         decide_query, query);
 
+  /* a pool needs the size of its buffers, which only raw video caps give */
   gst_query_parse_allocation (query, &caps, NULL);
+  if (caps == NULL || !gst_video_info_from_caps (&info, caps)) {
+    GST_WARNING_OBJECT (leaky, "No pool to propose for %" GST_PTR_FORMAT
+        ", holding buffers from upstream's", caps);
+    return GST_BASE_TRANSFORM_CLASS (parent_class)->propose_allocation (base,
+        decide_query, query);
+  }
+
   pool = gst_buffer_pool_new ();
   config = gst_buffer_pool_get_config (pool);
-  /* upstream sets the size */
-  gst_buffer_pool_config_set_params (config, caps, 0, 0, leaky->pool_size);
+  gst_buffer_pool_config_set_params (config, caps, info.size, 0,
+      leaky->pool_size);
   gst_buffer_pool_set_config (pool, config);
-  gst_query_add_allocation_pool (query, pool, 0, 0, leaky->pool_size);
+  gst_query_add_allocation_pool (query, pool, info.size, 0, leaky->pool_size);
   gst_object_unref (pool);
   return TRUE;
 }

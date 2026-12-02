@@ -84,7 +84,7 @@ valgrind --track-fds=yes gst-launch-1.0 -q videotestsrc num-buffers=20 \
 ```
 ==6== Open file descriptor …: /dev/null
 …
-==6==    by 0x…: leaky_fd_leak (gstleaky.c:105)
+==6==    by 0x…: leaky_fd_leak (gstleaky.c:106)
 …
 ```
 
@@ -159,7 +159,9 @@ or a pool.
 A hardware decoder or a sink often has a few buffers, and the source waits
 when they are all in use. `pool` does the same: leaky answers upstream's
 allocation query with a pool of `pool-size` buffers, and keeps a reference to
-every buffer after `num-buffers`, so none goes back to the pool. Once the
+every buffer after `num-buffers`, so none goes back to the pool. leaky only
+proposes a pool for raw video; with other caps it holds upstream's buffers,
+as `flood` does. Once the
 whole pool is held, upstream blocks in `gst_buffer_pool_acquire_buffer`.
 Downstream gets `num-buffers` plus `pool-size` buffers and then silence, with
 no error and no EOS. The `watchdog` element notices:

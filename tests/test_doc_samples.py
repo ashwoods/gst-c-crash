@@ -377,13 +377,13 @@ SAMPLES = [
     run("leaks.md", "valgrind", "valgrind --leak-check=full", only="linux",
         needs=("valgrind",), expect=(
             "36 bytes in 9 blocks are definitely lost",
-            "leaky_malloc_leak (gstleaky.c:90)", "leaky_call_method (gstleaky.c:130)",
-            "gst_leaky_transform_ip (gstleaky.c:287)")),
+            "leaky_malloc_leak (gstleaky.c:91)", "leaky_call_method (gstleaky.c:131)",
+            "gst_leaky_transform_ip (gstleaky.c:297)")),
     run("leaks.md", "asan", "meson setup /tmp/asan", only="linux", needs=ASAN,
         timeout=300, status=1, expect=(
             "ERROR: LeakSanitizer: detected memory leaks",
             "Direct leak of 36 byte(s) in 9 object(s)", " in leaky_malloc_leak ",
-            "gstleaky.c:90", "gstleaky.c:130", "gstleaky.c:287")),
+            "gstleaky.c:91", "gstleaky.c:131", "gstleaky.c:297")),
 
     # --- resources.md
     run("resources.md", "fd-limit", "leaky method=fd num-buffers=5 ! multifilesink",
@@ -398,7 +398,7 @@ SAMPLES = [
     run("resources.md", "valgrind-fds", "valgrind --track-fds=yes", only="linux",
         needs=("valgrind",), expect=(
             "Open file descriptor", "/dev/null",
-            "leaky_fd_leak (gstleaky.c:105)")),
+            "leaky_fd_leak (gstleaky.c:106)")),
     *[run("resources.md", f"leak-check-flood-{lang}", contains, shows="no leaks",
           timeout=RUST_BUILD if lang == "rust" else 60,
           needs=("cargo",) if lang == "rust" else (), expect=("no leaks",))

@@ -103,6 +103,18 @@ def test_held_buffers_are_given_back_at_stop(method):
     assert p.stdout.count(ALIVE) == 0, p.stdout
 
 
+def test_pool_holds_upstreams_buffers_when_it_cannot_propose_one():
+    # with a size-0 pool for audio, audiotestsrc crashed in a buffer resize
+    p = subprocess.run(
+        ["gst-launch-1.0", "--no-fault", "audiotestsrc", f"num-buffers={SOURCE}",
+         "!", "leaky", "method=pool", f"num-buffers={NUM_BUFFERS}", "!",
+         "fakesink"],
+        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+        timeout=TIMEOUT, env={**os.environ, **TRACER})
+    assert p.returncode == 0, p.stdout
+    assert p.stdout.count(ALIVE) == 0, p.stdout
+
+
 @pytest.mark.parametrize("props, passed", [("", NUM_BUFFERS + 4),
                                            ("pool-size=2", NUM_BUFFERS + 2)])
 def test_pool_stalls_upstream_once_it_holds_the_pool(props, passed):
