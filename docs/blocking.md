@@ -132,8 +132,8 @@ kill -9 $!
       frame #4: …libglib-2.0.0.dylib`g_thread_proxy + 84
 ```
 
-gdb in Docker (`just docker-shell`, which lets it
-attach) shows the same pair; Debian's GStreamer frames have no names:
+gdb in Docker (`just docker-shell`, which lets it attach) shows the same pair;
+Debian's GStreamer frames have no names:
 
 ```text title="Illustrative output: gdb in Docker"
 Thread 4 (Thread … (LWP 15) "faulty-deadlock"):
