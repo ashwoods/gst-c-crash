@@ -167,7 +167,10 @@ The [Justfile](Justfile) wraps the common tasks: run `just` to list them.
 `just setup` creates the virtualenv and `build/`, `just test` builds and runs
 the tests (extra arguments go to pytest: `just test -k stall`), `just indent`
 checks the style, `just fix-indent` fixes it and `just docker-test` runs the
-tests in Docker.
+tests in Docker. After a push, `just wait-ci` waits for the GitHub Actions
+runs of `HEAD` (or of a commit or tag you name) and fails if one fails, and
+`just verify-site` checks that the docs site's pages and their GitHub source
+links answer.
 
 Run the tests in a virtualenv that sees the system's PyGObject and GStreamer
 bindings (Homebrew `pygobject3`, Debian `python3-gst-1.0`). Install `mixtape`
