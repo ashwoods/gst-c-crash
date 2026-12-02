@@ -1,5 +1,5 @@
 # Ultimate setup for gst-c-crash
 
-- **Worktree setup** (`worktree-setup.sh`): every branch gets its own `.venv` (mixtape, current pytest, pytest-asyncio, with system PyGObject/GStreamer) and its own `build/` meson folder.
-- **Lander checks**: `ninja -C build`, then pytest with `GST_PLUGIN_PATH=build/gst`. `test_faulty_setup` is skipped because it runs faulty's default method (SIGSEGV), which crashes pytest itself. No push.
-- **`failure-verifier` agent**: runs leaky/faulty pipelines under lldb, `leaks` or ASan and confirms each method fails as intended, with evidence.
+- **Worktree setup** (`worktree-setup.sh`): every branch gets its own `.venv` (mixtape for `test_0.py`, current pytest, pytest-asyncio, gst-indent, mkdocs-material, with system PyGObject/GStreamer) and its own `build/` meson folder, built with `CC=cc` because sccache's socket path breaks under the lander's long `TMPDIR`.
+- **Lander checks** (`settings.json`): `just indent`, `ninja -C build`, then the full pytest suite with `GST_PLUGIN_PATH=build/gst` (300 s; it takes about 100 s). The pytest check takes a filter, so `test { filter: 'stall' }` runs `pytest … -k stall`. After the checks pass, the lander pushes master to `origin` (github.com/ashwoods/gst-c-crash). Tags and releases are only made when Ashley asks.
+- **`failure-verifier` agent**: runs leaky, faulty and mangler pipelines under lldb, `leaks`, ASan, a muxer, identity or gst-validate, and confirms each one fails as intended, with evidence.
