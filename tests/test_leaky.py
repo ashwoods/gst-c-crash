@@ -100,7 +100,10 @@ def test_flood_holds_buffers_while_it_runs():
 @pytest.mark.parametrize("method", ["flood", "pool"])
 def test_held_buffers_are_given_back_at_stop(method):
     p = launch(method, env=TRACER, downstream="watchdog timeout=500 ! fakesink")
+    # the watchdog ends the stalled pool run with an error
+    assert p.returncode == (1 if method == "pool" else 0), p.stdout
     assert p.stdout.count(ALIVE) == 0, p.stdout
+    assert "Leaks detected" not in p.stdout, p.stdout
 
 
 def test_pool_holds_upstreams_buffers_when_it_cannot_propose_one():
@@ -119,7 +122,7 @@ def test_pool_holds_upstreams_buffers_when_it_cannot_propose_one():
                                            ("pool-size=2", NUM_BUFFERS + 2)])
 def test_pool_stalls_upstream_once_it_holds_the_pool(props, passed):
     # -v prints fakesink's last-message for every buffer it gets
-    p = launch("pool", props=props, wrap=("timeout", "20"),
+    p = launch("pool", props=props,
                downstream="watchdog timeout=500 ! fakesink silent=false -v")
     assert p.returncode == 1, p.stdout
     assert "Watchdog triggered" in p.stdout, p.stdout

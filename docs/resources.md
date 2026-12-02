@@ -55,14 +55,15 @@ service dies this way, and GLib itself can abort with
 
 The tools list a process's open files. On macOS, `lsof -p` does; ask for
 descriptors 3 and up (`-d 3-99`, joined with `-a`) to skip stdin, stdout and
-stderr. Here a stall in faulty keeps the process alive for 2 s, so there is
+stderr. Here a stall in faulty keeps the process alive for 5 s, so there is
 time to look:
 
 ```sh
 (ulimit -n 64
  gst-launch-1.0 -q videotestsrc num-buffers=20 ! video/x-raw,width=16,height=16 \
-    ! leaky method=fd num-buffers=5 ! faulty method=stall num-buffers=19 ! fakesink &
- sleep 1; lsof -a -p $! -d 3-99 | grep -c /dev/null; wait)
+    ! leaky method=fd num-buffers=5 ! faulty method=stall stall-time=5000 num-buffers=19 \
+    ! fakesink &
+ sleep 2; lsof -a -p $! -d 3-99 | grep -c /dev/null; wait)
 ```
 
 ```
@@ -136,8 +137,8 @@ buffers held and the pipeline not yet stopped:
 ```sh
 GST_TRACERS=leaks GST_LEAKS_TRACER_SIG=1 GST_DEBUG=GST_TRACER:7 \
     gst-launch-1.0 -q videotestsrc num-buffers=20 ! leaky method=flood num-buffers=5 \
-    ! faulty method=stall num-buffers=19 ! fakesink 2>/tmp/leaks.log &
-sleep 1; kill -USR1 $!; wait $!; echo "exit $?"
+    ! faulty method=stall stall-time=5000 num-buffers=19 ! fakesink 2>/tmp/leaks.log &
+sleep 2; kill -USR1 $!; wait $!; echo "exit $?"
 grep -c 'object-alive, type-name=(string)GstBuffer,' /tmp/leaks.log
 grep -c 'Leaks detected' /tmp/leaks.log
 ```
