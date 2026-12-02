@@ -207,4 +207,5 @@ and refuses to commit without it. Install the hook with:
 install -m 755 hooks/pre-commit.hook "$(git rev-parse --git-path hooks)/pre-commit"
 ```
 
-Record changes in [Changelog.md](Changelog.md).
+Record changes in [Changelog.md](Changelog.md). Coding agents follow
+[AGENTS.md](AGENTS.md) too.
