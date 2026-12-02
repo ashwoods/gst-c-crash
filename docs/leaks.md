@@ -229,6 +229,14 @@ Direct leak of 36 byte(s) in 9 object(s) allocated from:
 …
 ```
 
+If the command prints `AddressSanitizer:DEADLYSIGNAL` without end instead of
+the report, the kernel's address randomization is wider than the ASan runtime
+of older GCC releases (GCC 12 in the Docker image) handles. This happens when
+`vm.mmap_rnd_bits` is 32, as on GitHub's Ubuntu runners and recent Ubuntu
+desktops. Lower it with `sudo sysctl -w vm.mmap_rnd_bits=28` on the host, not
+in a container: the setting belongs to the kernel, so with Docker it goes on
+the host or on Docker's VM. Newer GCC releases fixed this.
+
 ## Growth that is not a leak
 
 Memory can grow without a leak: a `queue` whose limits are off

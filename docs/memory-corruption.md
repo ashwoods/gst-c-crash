@@ -88,6 +88,9 @@ freed by thread T1 (videotestsrc0:s) here:
 previously allocated by thread T1 (videotestsrc0:s) here:
 ```
 
+If it prints `AddressSanitizer:DEADLYSIGNAL` without end instead, lower
+`vm.mmap_rnd_bits` on the host, as [Leaks](leaks.md#plain-memory-leaks-valgrind-and-addresssanitizer) explains.
+
 `double-free` gives `attempting double-free`. `unref` gives nothing: the bad
 accesses are in libgstreamer, which ASan did not compile. Use valgrind or
 fatal-criticals for refcount bugs, or build GStreamer itself with ASan.
