@@ -18,9 +18,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Build the image
-        run: docker compose build test
-      - name: Build the plugin
-        run: docker compose run --rm build
-      - name: Run the tests
-        run: docker compose run --rm test
+      - name: Install just
+        run: python3 -m venv .venv && .venv/bin/pip install rust-just
+      - name: Build and run the tests in Docker
+        # the runner is thrown away after the job: no need to keep 15 GB free
+        env:
+          DOCKER_MIN_FREE_GB: 5
+        run: .venv/bin/just docker-test

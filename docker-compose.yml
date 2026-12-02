@@ -1,14 +1,16 @@
-# Compose as a task runner
-version: "3.7"
+# Compose as a task runner. Use just docker-build, docker-test and docker-shell:
+# they run these services in a throwaway copy of the tree, so the Linux build/
+# stays out of your checkout, and check the free disk first.
 
 # define base extension
 x-base: &BASE
+    # one image, rebuilt in place, instead of one per project name
+    image: gst-c-crash-test:local
     build:
       context: .
       dockerfile: Dockerfile
     volumes:
       - .:/src
-      - ./tests:/tests   
     environment:
       - GST_PLUGIN_PATH=/src/build/gst/
       # keep the Linux Rust artifacts apart from a native build's
@@ -22,15 +24,18 @@ services:
   # Docker service target for development and testing
   build:  
     <<: *BASE  
-    command: /bin/bash -c "meson build/ && ninja -C build/ && cargo build --manifest-path examples/rust/Cargo.toml"
-  shell: 
-    <<: *BASE  
-    command: /bin/bash 
+    command: /bin/bash -c "meson setup build && ninja -C build && cargo build --quiet --manifest-path examples/rust/Cargo.toml"
+  shell:
+    <<: *BASE
+    # so gdb may attach to a running pipeline
+    cap_add:
+      - SYS_PTRACE
+    command: /bin/bash
   test:
     <<: *BASE
     # the faulty tests crash on purpose: no core dumps in the repository
     ulimits:
       core: 0
     # from /src, so test_examples.py finds the examples next to the tests
-    command: pytest -s /src/tests
+    command: pytest -q -p no:cacheprovider tests
 

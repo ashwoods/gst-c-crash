@@ -58,4 +58,7 @@ RUN pip3 install --break-system-packages mixtape==0.5.1 pytest pytest-asyncio
 
 WORKDIR /src
 
+# just docker-build and docker-test prune the untagged images that carry it
+LABEL gst-c-crash-test=""
+
 
