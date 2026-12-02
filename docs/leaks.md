@@ -203,9 +203,9 @@ valgrind --leak-check=full gst-launch-1.0 -q videotestsrc num-buffers=110 ! leak
 ```
 ==6== 36 bytes in 9 blocks are definitely lost in loss record 815 of 1,676
 ==6==    at 0x48850C8: malloc (in /usr/libexec/valgrind/vgpreload_memcheck-arm64-linux.so)
-==6==    by 0x5C12307: leaky_malloc_leak (gstleaky.c:76)
-==6==    by 0x5C1238F: leaky_call_method (gstleaky.c:96)
-==6==    by 0x5C127CF: gst_leaky_transform_ip (gstleaky.c:204)
+==6==    by 0x5C12307: leaky_malloc_leak (gstleaky.c:90)
+==6==    by 0x5C1238F: leaky_call_method (gstleaky.c:130)
+==6==    by 0x5C127CF: gst_leaky_transform_ip (gstleaky.c:287)
 …
 ```
 
@@ -223,9 +223,9 @@ GST_PLUGIN_PATH=/tmp/asan/gst LD_PRELOAD=$(gcc -print-file-name=libasan.so) \
 …
 Direct leak of 36 byte(s) in 9 object(s) allocated from:
     #0 0x… in __interceptor_malloc ../../../../src/libsanitizer/asan/asan_malloc_linux.cpp:69
-    #1 0x… in leaky_malloc_leak ../../src/gst/gstleaky.c:76
-    #2 0x… in leaky_call_method ../../src/gst/gstleaky.c:96
-    #3 0x… in gst_leaky_transform_ip ../../src/gst/gstleaky.c:204
+    #1 0x… in leaky_malloc_leak ../../src/gst/gstleaky.c:90
+    #2 0x… in leaky_call_method ../../src/gst/gstleaky.c:130
+    #3 0x… in gst_leaky_transform_ip ../../src/gst/gstleaky.c:287
 …
 ```
 

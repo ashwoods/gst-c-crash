@@ -34,6 +34,9 @@ typedef enum
 {
   LEAKY_MALLOC,
   LEAKY_REF,
+  LEAKY_FD,
+  LEAKY_FLOOD,
+  LEAKY_POOL,
 } LeakyMethod;
 
 /**
@@ -49,6 +52,10 @@ struct _GstLeaky
   gint num_buffers;
   gint num_buffers_left;
   LeakyMethod method;
+  guint pool_size;
+
+  /* the buffers flood and pool hold until the element stops */
+  GQueue held;
 };
 
 G_END_DECLS

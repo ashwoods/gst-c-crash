@@ -19,11 +19,14 @@
 /**
  * SECTION:element-leaky
  * @title: leaky
- * @short_description: leak memory on purpose
+ * @short_description: leak memory and resources on purpose
  *
  * leaky passes buffers through untouched until #GstLeaky:num-buffers
  * buffers have gone by, then leaks on every buffer after that, the way
- * #GstLeaky:method says.
+ * #GstLeaky:method says: a malloc() block, a buffer reference or a file
+ * descriptor. flood and pool hold every buffer until the element stops
+ * instead: memory grows, or upstream runs out of buffers from the small
+ * pool leaky proposed to it (#GstLeaky:pool-size buffers).
  *
  * ## Example launch line
  * |[
@@ -39,8 +42,12 @@
 #include <gst/base/base.h>
 #include "gstleaky.h"
 
+#include <errno.h>
+#include <fcntl.h>
+
 #define DEFAULT_NUM_BUFFERS     100
 #define DEFAULT_METHOD          LEAKY_MALLOC
+#define DEFAULT_POOL_SIZE       4
 
 #define GST_TYPE_LEAKY_METHOD (gst_leaky_method_get_type())
 static GType
@@ -50,6 +57,11 @@ gst_leaky_method_get_type (void)
   static const GEnumValue leaky_method[] = {
     {LEAKY_MALLOC, "Leak a malloc() block", "malloc"},
     {LEAKY_REF, "Leak a reference on the buffer", "ref"},
+    {LEAKY_FD, "Leak a file descriptor", "fd"},
+    {LEAKY_FLOOD, "Hold the buffer until the element stops", "flood"},
+    {LEAKY_POOL,
+        "Propose a pool of pool-size buffers and hold them until the element "
+          "stops", "pool"},
     {0, NULL, NULL},
   };
 
@@ -65,35 +77,57 @@ enum
   PROP_0,
   PROP_NUM_BUFFERS,
   PROP_METHOD,
+  PROP_POOL_SIZE,
 };
 
 /* global, so the optimizer cannot drop the allocation */
 int *malloc_ptr;
 
 static void
-leaky_malloc_leak (GstBuffer * buf G_GNUC_UNUSED)
+leaky_malloc_leak (GstLeaky * leaky G_GNUC_UNUSED,
+    GstBuffer * buf G_GNUC_UNUSED)
 {
   malloc_ptr = (int *) malloc (sizeof (int));
   /* no free (malloc_ptr) */
 }
 
 static void
-leaky_ref_leak (GstBuffer * buf)
+leaky_ref_leak (GstLeaky * leaky G_GNUC_UNUSED, GstBuffer * buf)
 {
   gst_buffer_ref (buf);
   /* no gst_buffer_unref (buf) */
 }
 
 static void
-leaky_call_method (LeakyMethod const method, GstBuffer * buf)
+leaky_fd_leak (GstLeaky * leaky, GstBuffer * buf G_GNUC_UNUSED)
 {
-  static void (*const pf[]) (GstBuffer * buf) = {
+  /* no close (fd) */
+  if (open ("/dev/null", O_RDONLY) < 0)
+    GST_WARNING_OBJECT (leaky, "Cannot open /dev/null: %s", g_strerror (errno));
+}
+
+/* flood and pool: not a leak, gst_leaky_stop () gives them back */
+static void
+leaky_hold (GstLeaky * leaky, GstBuffer * buf)
+{
+  g_queue_push_tail (&leaky->held, gst_buffer_ref (buf));
+  GST_LOG_OBJECT (leaky, "Holding %u buffers.", leaky->held.length);
+}
+
+static void
+leaky_call_method (GstLeaky * leaky, GstBuffer * buf)
+{
+  static void (*const pf[]) (GstLeaky * leaky, GstBuffer * buf) = {
     [LEAKY_MALLOC] = leaky_malloc_leak,
     [LEAKY_REF] = leaky_ref_leak,
+    [LEAKY_FD] = leaky_fd_leak,
+    [LEAKY_FLOOD] = leaky_hold,
+    [LEAKY_POOL] = leaky_hold,
   };
+  LeakyMethod const method = leaky->method;
 
   if ((guint) method < G_N_ELEMENTS (pf) && pf[method])
-    pf[method] (buf);
+    pf[method] (leaky, buf);
 }
 
 
@@ -125,6 +159,9 @@ static void gst_leaky_get_property (GObject * object, guint prop_id,
 static GstFlowReturn gst_leaky_transform_ip (GstBaseTransform * base,
     GstBuffer * buf);
 static gboolean gst_leaky_start (GstBaseTransform * base);
+static gboolean gst_leaky_stop (GstBaseTransform * base);
+static gboolean gst_leaky_propose_allocation (GstBaseTransform * base,
+    GstQuery * decide_query, GstQuery * query);
 
 
 static void
@@ -145,7 +182,7 @@ gst_leaky_class_init (GstLeakyClass * klass)
   gst_element_class_set_static_metadata (gstelement_class,
       "Leaky",
       "Generic",
-      "Leak memory on purpose after num-buffers buffers",
+      "Leak memory or resources on purpose after num-buffers buffers",
       "Ashley Camba Garrido <ashwoods@gmail.com>");
   gst_element_class_add_static_pad_template (gstelement_class, &srctemplate);
   gst_element_class_add_static_pad_template (gstelement_class, &sinktemplate);
@@ -153,6 +190,9 @@ gst_leaky_class_init (GstLeakyClass * klass)
 
   trans_class->transform_ip = GST_DEBUG_FUNCPTR (gst_leaky_transform_ip);
   trans_class->start = GST_DEBUG_FUNCPTR (gst_leaky_start);
+  trans_class->stop = GST_DEBUG_FUNCPTR (gst_leaky_stop);
+  trans_class->propose_allocation =
+      GST_DEBUG_FUNCPTR (gst_leaky_propose_allocation);
 
   g_object_class_install_property (gobject_class, PROP_METHOD,
       g_param_spec_enum ("method", "Method",
@@ -166,6 +206,11 @@ gst_leaky_class_init (GstLeakyClass * klass)
           0, G_MAXINT, DEFAULT_NUM_BUFFERS, G_PARAM_READWRITE |
           G_PARAM_STATIC_STRINGS));
 
+  g_object_class_install_property (gobject_class, PROP_POOL_SIZE,
+      g_param_spec_uint ("pool-size", "Pool size",
+          "How many buffers the pool the pool method proposes holds",
+          1, G_MAXUINT, DEFAULT_POOL_SIZE, G_PARAM_READWRITE |
+          G_PARAM_STATIC_STRINGS));
 }
 
 static void
@@ -179,7 +224,9 @@ gst_leaky_init (GstLeaky * leaky)
 
   leaky->num_buffers = DEFAULT_NUM_BUFFERS;
   leaky->method = DEFAULT_METHOD;
+  leaky->pool_size = DEFAULT_POOL_SIZE;
   leaky->num_buffers_left = leaky->num_buffers;
+  g_queue_init (&leaky->held);
 }
 
 /* count down from num-buffers again each time the element starts */
@@ -192,6 +239,42 @@ gst_leaky_start (GstBaseTransform * base)
   return TRUE;
 }
 
+static gboolean
+gst_leaky_stop (GstBaseTransform * base)
+{
+  GstLeaky *leaky = GST_LEAKY (base);
+
+  g_queue_clear_full (&leaky->held, (GDestroyNotify) gst_buffer_unref);
+  return TRUE;
+}
+
+/* the pool method answers upstream's allocation query with a small pool,
+ * the way a hardware decoder or sink offers its few buffers: once leaky
+ * holds them all, upstream waits for a free one */
+static gboolean
+gst_leaky_propose_allocation (GstBaseTransform * base,
+    GstQuery * decide_query, GstQuery * query)
+{
+  GstLeaky *leaky = GST_LEAKY (base);
+  GstBufferPool *pool;
+  GstStructure *config;
+  GstCaps *caps;
+
+  if (leaky->method != LEAKY_POOL)
+    return GST_BASE_TRANSFORM_CLASS (parent_class)->propose_allocation (base,
+        decide_query, query);
+
+  gst_query_parse_allocation (query, &caps, NULL);
+  pool = gst_buffer_pool_new ();
+  config = gst_buffer_pool_get_config (pool);
+  /* upstream sets the size */
+  gst_buffer_pool_config_set_params (config, caps, 0, 0, leaky->pool_size);
+  gst_buffer_pool_set_config (pool, config);
+  gst_query_add_allocation_pool (query, pool, 0, 0, leaky->pool_size);
+  gst_object_unref (pool);
+  return TRUE;
+}
+
 static GstFlowReturn
 gst_leaky_transform_ip (GstBaseTransform * base, GstBuffer * buf)
 {
@@ -201,7 +284,7 @@ gst_leaky_transform_ip (GstBaseTransform * base, GstBuffer * buf)
     leaky->num_buffers_left--;
     return GST_FLOW_OK;
   }
-  leaky_call_method (leaky->method, buf);
+  leaky_call_method (leaky, buf);
   return GST_FLOW_OK;
 }
 
@@ -221,6 +304,9 @@ gst_leaky_set_property (GObject * object, guint prop_id,
     case PROP_NUM_BUFFERS:
       leaky->num_buffers = g_value_get_int (value);
       leaky->num_buffers_left = leaky->num_buffers;
+      break;
+    case PROP_POOL_SIZE:
+      leaky->pool_size = g_value_get_uint (value);
       break;
     default:
       G_OBJECT_WARN_INVALID_PROPERTY_ID (object, prop_id, pspec);
@@ -242,6 +328,9 @@ gst_leaky_get_property (GObject * object, guint prop_id, GValue * value,
       break;
     case PROP_NUM_BUFFERS:
       g_value_set_int (value, leaky->num_buffers);
+      break;
+    case PROP_POOL_SIZE:
+      g_value_set_uint (value, leaky->pool_size);
       break;
     default:
       G_OBJECT_WARN_INVALID_PROPERTY_ID (object, prop_id, pspec);

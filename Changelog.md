@@ -7,6 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- leaky has three new methods that run a pipeline out of resources, appended after `ref`: `fd` opens `/dev/null` for every buffer and never closes it, until other elements fail with "Too many open files"; `flood` holds every buffer until the element stops, so memory grows without a leak at exit; `pool` proposes a pool of `pool-size` buffers (new property, default 4) to upstream and holds them, so upstream stalls waiting for a free buffer. Like the others they act after `num-buffers`.
 - Tutorials on [handling errors](docs/errors.md) in an application, [crashes](docs/crashes.md) and [leaks](docs/leaks.md), covering faulty's signal, `gst`, `flow-error`, `start`, `stop` and `hang` methods and both leaky methods.
 - `examples/` has three small applications, each in Python, C and Rust: `run-pipeline` (watches the bus, checks state changes, retries errors, detects stalls, stops with a deadline), `supervise` (runs the pipeline in a child process and restarts it when it crashes) and `leak-check` (counts the objects a run leaves alive with the leaks tracer's checkpoints). `ninja` builds the C ones; `tests/test_examples.py` runs all three languages, and the Docker image now has Rust.
 - A documentation site built with Material for MkDocs from `docs/`, with the examples in linked language tabs. A GitHub Actions workflow builds it on every push and publishes master to GitHub Pages; `just docs` serves it locally.
