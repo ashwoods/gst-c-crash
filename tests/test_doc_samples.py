@@ -207,6 +207,13 @@ def python_c_stack(out):
             assert text in out, out
 
 
+def stalled_twice(out):
+    count(out, "stalled: no data for 1 s", 2)
+    count(out, "retrying (1/1)", 1)
+    # it stops: unlike hang, nothing says the pipeline did not stop
+    assert "did not stop" not in out, out
+
+
 def supervised(out):
     count(out, "crashed: SIGSEGV", 2)
     count(out, "restarting (1/1)", 1)
@@ -377,6 +384,42 @@ SAMPLES = [
             "ERROR: LeakSanitizer: detected memory leaks",
             "Direct leak of 36 byte(s) in 9 object(s)", " in leaky_malloc_leak ",
             "gstleaky.c:90", "gstleaky.c:130", "gstleaky.c:287")),
+
+    # --- resources.md
+    run("resources.md", "fd-limit", "leaky method=fd num-buffers=5 ! multifilesink",
+        status=1, expect=(
+            "ERROR: from element /GstPipeline:pipeline0/GstMultiFileSink:"
+            "multifilesink0: Error while writing to file",
+            "Too many open files",
+            "ERROR: from element /GstPipeline:pipeline0/GstVideoTestSrc:"
+            "videotestsrc0: Internal data stream error.")),
+    run("resources.md", "lsof", "lsof -a -p", only="darwin", needs=("lsof",),
+        exact=True),
+    run("resources.md", "valgrind-fds", "valgrind --track-fds=yes", only="linux",
+        needs=("valgrind",), expect=(
+            "Open file descriptor", "/dev/null",
+            "leaky_fd_leak (gstleaky.c:105)")),
+    *[run("resources.md", f"leak-check-flood-{lang}", contains, shows="no leaks",
+          timeout=RUST_BUILD if lang == "rust" else 60,
+          needs=("cargo",) if lang == "rust" else (), expect=("no leaks",))
+      for lang, contains in [("python", "python3 examples/python/leak_check.py"),
+                             ("c", "build/examples/c/leak-check"),
+                             ("rust", "--bin leak-check")]],
+    run("resources.md", "flood-signal", "GST_LEAKS_TRACER_SIG=1", status=1,
+        exact=True),  # the last grep counts 0 and exits 1
+    run("resources.md", "pool-watchdog", "^gst-launch-1.0 -q videotestsrc",
+        status=1, expect=("ERROR: from element /GstPipeline:pipeline0/GstWatchdog:"
+                          "watchdog0: Watchdog triggered",)),
+    run("resources.md", "pool-count", "gst-launch-1.0 -v videotestsrc", exact=True),
+    run("resources.md", "pool-bufferpool", "GST_DEBUG=bufferpool:5", exact=True),
+    *[run("resources.md", f"pool-retry-{lang}", contains, status=1,
+          shows="stalled: no data for 1 s", check=stalled_twice,
+          timeout=RUST_BUILD if lang == "rust" else 60,
+          needs=("cargo",) if lang == "rust" else (),
+          expect=("stalled: no data for 1 s", "retrying (1/1)"))
+      for lang, contains in [("python", "python3 examples/python/run_pipeline.py"),
+                             ("c", "build/examples/c/run-pipeline"),
+                             ("rust", "--bin run-pipeline")]],
 
     # --- memory-corruption.md
     output("memory-corruption.md", "criticals", "GST_IS_BUFFER (buffer)",

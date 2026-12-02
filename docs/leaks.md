@@ -1,7 +1,8 @@
 # Leaks
 
 leaky leaks on every buffer once `num-buffers` buffers have passed, in one of
-two ways that need different tools:
+two ways that need different tools (its other methods use up files and
+buffers: see [Running out of resources](resources.md)):
 
 | `method`           | Leaks, per buffer                                       | Found by                                 |
 |--------------------|---------------------------------------------------------|------------------------------------------|
@@ -244,6 +245,9 @@ Memory can grow without a leak: a `queue` whose limits are off
 element holds every buffer it gets, and frees them all at the end. The leaks
 tracer finds nothing at exit, but checkpoints during the run show buffers
 piling up. A queue's `current-level-buffers` property shows it directly.
+leaky's `flood` method does the same on purpose, and
+[Running out of resources](resources.md#flood-memory-that-grows-without-a-leak)
+shows how to catch it.
 
 ## In the tests
 

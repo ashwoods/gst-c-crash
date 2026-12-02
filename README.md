@@ -10,7 +10,7 @@ goal is two-fold:
 
 The plugin contains three filter elements based on `GstBaseTransform`:
 
-- `leaky`: provides several mechanisms of leaking memory.
+- `leaky`: leaks memory, file descriptors and buffers in several ways.
 - `faulty`: provides a few ways of crashing a pipeline.
 - `mangler`: breaks timestamps and events.
 
@@ -23,6 +23,8 @@ The tutorials, with examples in Python, C and Rust, are at
   supervising the pipeline and crash reporters
 - [Leaks](docs/leaks.md): the leaks tracer, checkpoints in a running
   application, and the memory tools
+- [Running out of resources](docs/resources.md): file descriptors that never
+  close, buffers that pile up and a pool that runs dry
 - [Memory corruption](docs/memory-corruption.md),
   [Blocked pipelines](docs/blocking.md) and
   [Timestamps and events](docs/timestamps-and-events.md)
@@ -73,10 +75,13 @@ All three elements pass buffers through untouched until `num-buffers` buffers
 |--------------------|----------------------------------------------------------------------------|
 | `malloc` (default) | a 4-byte `malloc()` that is never freed                                    |
 | `ref`              | an extra reference on the buffer, so the whole frame and its memory stay alive |
+| `fd`               | opens `/dev/null` and never closes it, until other elements fail with `Too many open files` |
+| `flood`            | holds every buffer until the element stops: memory grows, but nothing leaks at exit |
+| `pool`             | offers upstream a pool of `pool-size` buffers (default 4) and holds them, so the source waits for a free buffer and data stops |
 <!-- --8<-- [end:leaky] -->
 
 A `ref` leak is a full video frame, so bound the source: with 110 buffers and
-the default `num-buffers` both methods leak 10 times.
+the default `num-buffers`, `malloc` and `ref` leak 10 times.
 
 ```sh
 gst-launch-1.0 videotestsrc num-buffers=110 ! leaky method=ref ! fakesink
@@ -84,7 +89,10 @@ gst-launch-1.0 videotestsrc num-buffers=110 ! leaky method=ref ! fakesink
 
 GStreamer's leaks tracer finds `ref` leaks, and macOS `leaks`, valgrind or
 AddressSanitizer find `malloc` ones: [docs/leaks.md](docs/leaks.md) shows
-each, and how to watch for leaks in a running application.
+each, and how to watch for leaks in a running application. `fd`, `flood` and
+`pool` use up files, memory and buffers instead, and the leaks tracer at exit
+misses them: [docs/resources.md](docs/resources.md) shows the tools that catch
+each.
 
 #### Faulty
 
@@ -185,7 +193,11 @@ Each faulty method runs in a `gst-launch-1.0 --no-fault` subprocess, and the
 test checks its exit signal or error message: a crashing pipeline inside
 pytest would kill the test run. Each leaky method runs in one too, and the test
 counts its leaked buffers with the leaks tracer (`ref`) or its lost blocks with
-macOS `leaks` (`malloc`, skipped elsewhere). The memory corruption tests run
+macOS `leaks` (`malloc`, skipped elsewhere). The `fd` test lowers the open
+file limit to 64 and checks that a `multifilesink` fails with `Too many open
+files`, the `flood` test counts the buffers it holds with the leaks tracer's
+SIGUSR1 mode, and the `pool` test checks that a watchdog downstream fires
+after `num-buffers` plus `pool-size` buffers. The memory corruption tests run
 under valgrind where it is installed. The blocking tests check that `stall`
 triggers a watchdog and recovers, that `spin` burns CPU time and that
 `deadlock` blocks the pipeline and a property read. Each mangler mode runs in

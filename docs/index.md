@@ -35,6 +35,8 @@ page follows.
   the pipeline, and crash reporters.
 - [Leaks](leaks.md): the leaks tracer, checkpoints in a running application,
   and the memory tools.
+- [Running out of resources](resources.md): file descriptors that never
+  close, buffers that pile up and a pool that runs dry.
 - [Memory corruption](memory-corruption.md): valgrind, AddressSanitizer and
   fatal criticals.
 - [Blocked pipelines](blocking.md): the watchdog element, the latency and
