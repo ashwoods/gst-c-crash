@@ -16,6 +16,7 @@ nav:
   - Handling errors: errors.md
   - Crashes: crashes.md
   - Leaks: leaks.md
+  - Running out of resources: resources.md
   - Memory corruption: memory-corruption.md
   - Blocked pipelines: blocking.md
   - Timestamps and events: timestamps-and-events.md
