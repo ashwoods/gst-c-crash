@@ -36,6 +36,7 @@ services:
     # the faulty tests crash on purpose: no core dumps in the repository
     ulimits:
       core: 0
-    # from /src, so test_examples.py finds the examples next to the tests
-    command: pytest -q -p no:cacheprovider tests
+    # from /src, so test_examples.py finds the examples next to the tests;
+    # -v names each test, so a CI log cut short shows the one that was running
+    command: pytest -v -p no:cacheprovider tests
 

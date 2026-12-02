@@ -23,6 +23,7 @@ import shutil
 import signal
 import subprocess
 import sys
+import threading
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -224,6 +225,9 @@ SIGTRAP = signal.SIGTRAP + 128
 IDENTITY = ("videotestsrc num-buffers=20 ! mangler mode={mode} num-buffers=5"
             " ! identity check-imperfect-timestamp=true ! fakesink")
 ASAN = ("libasan",)
+# far more than any sample prints: a command that floods its output (ASan's
+# endless DEADLYSIGNAL) fails its test instead of filling pytest's memory
+MAX_OUTPUT = 16 * 1024 * 1024
 
 SAMPLES = [
     # --- README.md
@@ -581,15 +585,25 @@ def run_command(command, tmp_path, timeout):
         ["bash", "-c", command.replace("/tmp/", f"{tmp_path}/")], cwd=ROOT,
         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
         errors="replace", env=env, start_new_session=True)
-    timed_out = False
+    expired = threading.Event()
+    timer = threading.Timer(timeout, lambda: (expired.set(), kill_group(proc)))
+    timer.start()
+    with proc.stdout as stdout:
+        out = stdout.read(MAX_OUTPUT)
+        flooded = len(out) == MAX_OUTPUT
+        if flooded:
+            kill_group(proc)
+    timer.cancel()
+    status = proc.wait()
+    assert not flooded, f"more than {MAX_OUTPUT} characters of output:\n{out[:2000]}"
+    return out, 128 - status if status < 0 else status, expired.is_set()
+
+
+def kill_group(proc):
     try:
-        out, _ = proc.communicate(timeout=timeout)
-    except subprocess.TimeoutExpired:
         os.killpg(proc.pid, signal.SIGKILL)
-        out, _ = proc.communicate()
-        timed_out = True
-    status = proc.returncode
-    return out, 128 - status if status < 0 else status, timed_out
+    except ProcessLookupError:
+        pass  # every process of the group has exited already
 
 
 def expected_statuses(sample):

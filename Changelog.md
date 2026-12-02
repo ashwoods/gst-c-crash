@@ -25,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The docs site URL is https://shashi.to/gst-c-crash/.
 - The `double-free` test accepts SIGTRAP as well as SIGABRT on macOS: xzone malloc traps instead of aborting when the block came from its early allocator, which happened in about 1 run in 20 with a fresh plugin registry.
 - The spin tests pass on a heavily loaded machine: they ask for 0.2 of the wall time on the CPU instead of 0.5 (a spin uses about 0.95, a stall about 0.01).
+- GitHub's Docker test job no longer dies with exit 137. On the runner's kernel (`vm.mmap_rnd_bits` 32) the AddressSanitizer of Debian's GCC 12 failed at start in about a third of runs and printed `AddressSanitizer:DEADLYSIGNAL` without end; the ASan doc sample held 300 s of it in memory until the runner killed the job. The workflow sets `vm.mmap_rnd_bits=28`, a doc sample that prints more than 16 MB now fails at once with the start of its output, and `just docker-test` runs pytest with `-v`, so a log cut short names the test that was running.
 
 ## [0.2.0] - 2026-11-16
 
