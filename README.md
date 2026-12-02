@@ -50,16 +50,15 @@ export GST_PLUGIN_PATH=$PWD/build/gst
 gst-inspect-1.0 faulty
 ```
 
-Or build and test in Docker (Debian bookworm), with the repository mounted at
-`/src`:
+Or build and test in Docker (Debian bookworm) with [just](https://just.systems).
+The recipes run in a throwaway copy of the checkout, so they leave a native
+`build/` alone:
 
 ```sh
-docker compose run --rm build   # meson + ninja into build/
-docker compose run --rm test    # pytest
-docker compose run --rm shell   # bash, with GST_PLUGIN_PATH set
+just docker-build   # meson + ninja, to check the Linux build
+just docker-test    # build, then pytest
+just docker-shell   # build, then bash, with GST_PLUGIN_PATH set
 ```
-
-Docker and a native build both use `build/`: delete it when you switch.
 
 ### Overview
 
@@ -191,7 +190,24 @@ one too, and the test checks what an element or muxer downstream sees; the
 gst-validate tests skip where `gst-validate-1.0` is missing, as in Docker
 (Debian has no package for it). `tests/test_doc_samples.py` runs the commands
 in the docs and in this README and checks the output they show. GitHub
-Actions runs `docker compose run --rm test`, valgrind included, on every push.
+Actions runs `just docker-test`, valgrind included, on every push.
+
+The Docker recipes copy the tracked files, and the untracked ones git does not
+ignore, to `~/.cache/gst-c-crash-docker-XXXXXX` and run there. The copy is under
+your home folder, not `$TMPDIR`, because colima and Docker Desktop share only
+the home folder with their VM. The container's Linux `build/` never touches
+your checkout. The copy, the run's containers and its compose network are
+removed on exit, whether it succeeds, fails or you press Ctrl-C: edits made in
+the shell's `/src` go with them. `docker-build` discards its outputs, and
+`docker-shell` adds `SYS_PTRACE` so gdb can attach.
+
+Every run rebuilds one image, `gst-c-crash-test:local`, in place (the layer
+cache keeps it quick) and prunes the untagged images it replaces. A recipe
+refuses to start when the volume Docker stores its data on (the home folder's
+volume on macOS) has less than 15 GB free: it prints the free space and points
+at `docker system prune`. `DOCKER_MIN_FREE_GB` changes the threshold; CI sets
+it to 5. `docker compose run …` in the checkout still works, but it writes
+`build/` into it: use the recipes.
 
 The code follows GStreamer's style, checked with GStreamer's own
 [gst-indent](https://gitlab.freedesktop.org/gstreamer/gst-indent), a fork of

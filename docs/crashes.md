@@ -91,7 +91,7 @@ gst-launch-1.0-2026-11-17-101813.ips
 Linux writes a core dump when the core size limit allows it, to wherever
 `/proc/sys/kernel/core_pattern` says: a file named `core` in the working
 directory, or `systemd-coredump`, whose dumps `coredumpctl gdb` opens. In
-Docker (`docker compose run --rm shell`):
+Docker (`just docker-shell`):
 
 ```sh
 ulimit -c unlimited

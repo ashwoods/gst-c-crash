@@ -190,7 +190,7 @@ MallocStackLogging=1 leaks --atExit -- gst-launch-1.0 -q videotestsrc num-buffer
 It reports 9 blocks, not 10: the last block is still reachable through a
 global variable, and `leaks` counts only blocks nothing points to.
 
-On Linux (for example in `docker compose run --rm shell`) valgrind needs no
+On Linux (for example in `just docker-shell`) valgrind needs no
 rebuild, and AddressSanitizer is much faster but needs the plugin built with
 it; both report 36 bytes in 9 blocks from `leaky_malloc_leak`, and each also
 lists the 16 KB block GLib allocates when it loads. LeakSanitizer and valgrind

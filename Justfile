@@ -22,17 +22,57 @@ test *args: build
 inspect element: build
     GST_PLUGIN_PATH="$PWD/build/gst" gst-inspect-1.0 "$1"
 
-# Build the plugin in Docker (Debian bookworm), into build/
-docker-build:
-    docker compose run --rm build
+# Build the plugin in Docker (Debian bookworm), in a throwaway copy of the tree
+docker-build: (_docker "build")
 
-# Run the tests in Docker
-docker-test:
-    docker compose run --rm test
+# Build and run the tests in Docker, in a throwaway copy of the tree
+docker-test: (_docker "build" "test")
 
-# Open a shell in Docker, with GST_PLUGIN_PATH set
-docker-shell:
-    docker compose run --rm shell
+# Build, then open a shell in Docker, in a throwaway copy of the tree (edits there are lost)
+docker-shell: (_docker "build" "shell")
+
+# Run docker-compose.yml services one after another in a copy of the tracked
+# and new files, so the container's build/ never meets a native one; the copy
+# goes on exit. Refuses below DOCKER_MIN_FREE_GB (default 15) of free disk.
+_docker +services:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    min=${DOCKER_MIN_FREE_GB:-15}
+    # Docker in a VM (colima, Docker Desktop) keeps its disk image under ~
+    dir=$(docker info --format '{{{{.DockerRootDir}}' 2>/dev/null || true)
+    [ -d "$dir" ] || dir=$HOME
+    read -r free mount < <(df -Pk "$dir" | awk 'NR == 2 { print int($4 / 1048576), $6 }')
+    if [ "$free" -lt "$min" ]; then
+      echo "Only $free GB free on $mount, below the $min GB Docker needs here." >&2
+      echo "Free some with docker system prune, or set DOCKER_MIN_FREE_GB to go on anyway." >&2
+      exit 1
+    fi
+    image=gst-c-crash-test:local
+    # under ~, not $TMPDIR: a Docker VM shares the home folder only
+    cache=${XDG_CACHE_HOME:-$HOME/.cache}
+    mkdir -p "$cache"
+    tmp=$(mktemp -d "$cache/gst-c-crash-docker-XXXXXX")
+    cleanup() {
+      cd /
+      (cd "$tmp" && docker compose down --remove-orphans) >/dev/null 2>&1 || true
+      chmod -R u+w "$tmp" 2>/dev/null || true
+      # on a Linux host, what the container wrote as root needs root to go
+      rm -rf "$tmp" 2>/dev/null || {
+        docker run --rm -v "$tmp:/scratch" "$image" find /scratch -mindepth 1 -delete
+        rm -rf "$tmp"
+      }
+    }
+    trap cleanup EXIT
+    trap 'exit 130' INT TERM HUP
+    git ls-files -z --cached --others --exclude-standard \
+      | while IFS= read -r -d '' f; do if [ -e "$f" ]; then printf '%s\0' "$f"; fi; done \
+      | tar --null -T - -cf - | tar -xf - -C "$tmp"
+    cd "$tmp"
+    export COMPOSE_PROJECT_NAME=$(basename "$tmp" | tr '[:upper:]' '[:lower:]')
+    docker compose build "$1"
+    # a rebuild leaves the image it replaces untagged
+    docker image prune --force --filter label=gst-c-crash-test >/dev/null
+    for service; do docker compose run --rm "$service"; done
 
 # Check C files (default: gst/*.c and examples/c/*.c) against GStreamer's style with gst-indent, as the pre-commit hook does
 indent *files:
