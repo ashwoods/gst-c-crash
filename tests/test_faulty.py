@@ -80,10 +80,16 @@ def test_num_buffers_restarts_with_each_play():
     assert p.stdout.split()[-2:] == ["error:5", "error:5"], p.stdout
 
 
+# glibc aborts on a block freed twice. So does macOS's xzone malloc, unless
+# the block came from its early allocator (the first few blocks of each size
+# and bucket in a process): that one traps, which is SIGTRAP.
+DOUBLE_FREE_SIGNALS = ({signal.SIGABRT, signal.SIGTRAP}
+                       if sys.platform == "darwin" else {signal.SIGABRT})
+
+
 def test_double_free_aborts():
-    # macOS malloc and glibc both notice a block freed twice, and abort
     p = launch("double-free")
-    assert p.returncode == -signal.SIGABRT, p.stdout
+    assert -p.returncode in DOUBLE_FREE_SIGNALS, p.stdout
 
 
 @pytest.mark.skipif(sys.platform != "darwin", reason="macOS malloc")
