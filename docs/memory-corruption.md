@@ -17,9 +17,13 @@ What you see depends on the allocator, not on the bug:
 
 | `method`         | macOS                                         | Linux (glibc)                                     |
 |------------------|-----------------------------------------------|---------------------------------------------------|
-| `double-free`    | `pointer being freed was not allocated`, SIGABRT | `free(): double free detected in tcache 2`, SIGABRT |
+| `double-free`    | SIGABRT (`POINTER_BEING_FREED_WAS_NOT_ALLOCATED` in the crash report); SIGTRAP (`not an allocated block`) when the block came from the allocator's early pool | `free(): double free detected in tcache 2`, SIGABRT |
 | `use-after-free` | SIGTRAP inside `libsystem_malloc`, at a later `malloc()` | nothing at first, SIGABRT when the streaming thread ends (`unaligned tcache chunk detected`) |
 | `unref`          | `GST_IS_BUFFER` CRITICALs from videotestsrc, then `Internal data stream error`; sometimes SIGTRAP | a refcount CRITICAL, then `GST_IS_BUFFER` ones, then `Internal data stream error` |
+
+macOS's allocator serves the first few blocks of each size from a separate
+early pool, so which signal a double free gets depends on what the process
+allocated before; `MallocXzoneEarlyAlloc=0` turns the pool off.
 
 Only `double-free` stops where the bug is. The `use-after-free` crash happens
 in the allocator, and the `unref` one in whichever element touches the freed
@@ -94,8 +98,8 @@ tail call, so their own frames can vanish from these stacks.
 
 ## In the tests
 
-`tests/test_faulty.py` checks `double-free` aborts everywhere, the macOS
-behaviour above on macOS, and that valgrind names each method's function
-where valgrind is installed, as it is in the Docker image.
+`tests/test_faulty.py` checks `double-free` dies of SIGABRT (or SIGTRAP on
+macOS), the macOS behaviour above on macOS, and that valgrind names each
+method's function where valgrind is installed, as it is in the Docker image.
 `tests/test_doc_samples.py` runs every command on this page and checks the
 output shown, valgrind and AddressSanitizer included on Linux.

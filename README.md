@@ -99,7 +99,7 @@ each, and how to watch for leaks in a running application.
 | `gst`               | posts a `GST_ELEMENT_ERROR` and returns `GST_FLOW_ERROR`          | an error from faulty on the bus: `Cannot do this anymore.` |
 | `flow-error`        | logs `Boom!` with `GST_ERROR_OBJECT` and returns `GST_FLOW_ERROR` without posting an error | only the source's `Internal data stream error`; `Boom!` shows with `GST_DEBUG=faulty:1`, and gst-validate reports `buffer::flow-error-without-error-message` |
 | `unref`             | unrefs the buffer once too often, then pushes it on             | CRITICALs from other elements and an `Internal data stream error`, or a crash elsewhere |
-| `double-free`       | frees a `malloc()` block twice                                   | dies of SIGABRT in `free()` |
+| `double-free`       | frees a `malloc()` block twice                                   | dies of SIGABRT in `free()`; on macOS sometimes SIGTRAP |
 | `use-after-free`    | writes to a freed `malloc()` block                               | a crash later in the allocator, or nothing until a tool catches it |
 | `hang`              | logs `Hanging the streaming thread.` and blocks it forever       | data stops and the pipeline cannot shut down: Ctrl-C does nothing, the process has to be killed. For testing watchdogs |
 | `stall`             | sleeps in the streaming thread for `stall-time` ms (default 2000), once, then passes buffers again | a pause: no data for `stall-time`, then the stream goes on to EOS. `Stalling the streaming thread for N ms.` shows with `GST_DEBUG=faulty:1`; the `watchdog` element reports `Watchdog triggered` |
