@@ -180,9 +180,10 @@ def latency_of_the_stall(out):
 
 def rusage_of_the_spin(out):
     # one thread spent the spin on the CPU, the others next to nothing. The
-    # spin lasts 2 s of wall time, so on a loaded machine it gets less CPU.
+    # spin lasts 2 s of wall time, so on a loaded machine it gets less CPU:
+    # ask for 0.2 of it, as test_spin_burns_cpu does.
     spinner, *others = sorted(times(out), reverse=True)
-    assert spinner >= 500_000_000, out
+    assert spinner >= 400_000_000, out
     assert all(t < spinner / 4 for t in others), out
 
 

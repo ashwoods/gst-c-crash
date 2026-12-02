@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `gstcrash.c` and `gstleaky.c` follow GStreamer's style.
 - The docs' outputs match what the commands print today: valgrind and AddressSanitizer line numbers, the qtmux no-PTS error, the run-pipeline retry output. The dot-file example creates its folder first.
 - The docs site URL is https://shashi.to/gst-c-crash/.
+- The spin tests pass on a heavily loaded machine: they ask for 0.2 of the wall time on the CPU instead of 0.5 (a spin uses about 0.95, a stall about 0.01).
 
 ## [0.2.0] - 2026-11-16
 

@@ -151,8 +151,10 @@ def test_spin_burns_cpu():
     assert p.returncode == 0, p.stdout
     assert "Spinning the streaming thread for 2000 ms." in p.stdout
     assert wall >= 2, p.stdout
-    # about 0.95 for a spin, 0.01 for a stall
-    assert cpu >= 0.5 * wall, f"cpu {cpu:.2f} s, wall {wall:.2f} s"
+    # about 0.95 for a spin, 0.01 for a stall. The threshold sits far below
+    # a spin so a loaded machine still passes (0.48 seen at load ~20), and
+    # far above a stall so a spin that sleeps still fails.
+    assert cpu >= 0.2 * wall, f"cpu {cpu:.2f} s, wall {wall:.2f} s"
 
 
 def test_deadlock_blocks_pipeline():
