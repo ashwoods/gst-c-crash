@@ -230,7 +230,7 @@ SAMPLES = [
             "installs system packages"),
     not_run("README.md", "meson-setup", "meson setup build",
             "setup: `just setup` and the CI workflow do it for every run"),
-    not_run("README.md", "docker", "docker compose run --rm build",
+    not_run("README.md", "docker", "just docker-build",
             "starts the containers that run these tests"),
     run("README.md", "leaky-ref", "leaky method=ref ! fakesink",
         expect=("Setting pipeline to NULL",)),
